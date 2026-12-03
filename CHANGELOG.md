@@ -3,6 +3,13 @@
 All notable changes to ShareMount. Every release is also listed with its notes on the
 [releases page](https://github.com/SH1FT-W/sharemount/releases).
 
+## Unreleased
+
+### Fixed
+- **Release notes in the update window.** Notes edited on github.com (saved with Windows line endings) showed
+  raw list dashes and turned the whole text bold, and `##` headings appeared as raw text. Headings are now bold
+  lines and lists show bullets, in the update window as well as in the update notification.
+
 ## 26.11.2 (2026-11-13)
 
 ### Fixed

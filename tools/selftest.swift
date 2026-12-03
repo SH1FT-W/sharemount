@@ -195,6 +195,9 @@ struct SelfTest {
         expect(ReleaseNotes.cleanNotes("* a\n  * b  ") == "• a\n• b", "Sternchen-Listen, eingerückt")
         expect(ReleaseNotes.cleanNotes("\n\n# Titel\n\n") == "Titel", "Leerzeilen am Rand fallen weg")
         expect(ReleaseNotes.cleanNotes("") == "", "leer bleibt leer")
+        // Notes edited on github.com come with CRLF; the update notification must still show bullets
+        expect(ReleaseNotes.cleanNotes("## Neu\r\n- a\r\n- b") == "Neu\n• a\n• b", "CRLF-Zeilenenden (GitHub-Webeditor)")
+        expect(String(ReleaseNotes.markdown("## Neu\r\n- a").characters) == "Neu\n•  a", "Update-Fenster: Überschrift fett, CRLF")
 
         print("Update-Signatur (Ed25519)")
         let testKey = Curve25519.Signing.PrivateKey()
