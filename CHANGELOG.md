@@ -5,6 +5,8 @@ All notable changes to ShareMount. Every release is also listed with its notes o
 
 ## Unreleased
 
+## 26.12.1 (2026-12-03)
+
 ### Fixed
 - **Release notes in the update window.** Notes edited on github.com (saved with Windows line endings) showed
   raw list dashes and turned the whole text bold, and `##` headings appeared as raw text. Headings are now bold
