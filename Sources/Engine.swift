@@ -358,8 +358,8 @@ final class Engine: ObservableObject {
         lastCheck = Date()
     }
 
-    /// `anyNetwork`: explicit click on the share, connect even when not on one of its networks.
-    private func check(_ s: Share, force: Bool = false, anyNetwork: Bool = false) async {
+    /// `explicit`: a click on the share, connect even when not on one of its networks or with auto-connect off.
+    private func check(_ s: Share, force: Bool = false, explicit: Bool = false) async {
         if frozen { return }
         guard !busy.contains(s.id) else { return }
         busy.insert(s.id)
@@ -413,12 +413,12 @@ final class Engine: ObservableObject {
         }
 
         // 2. Nicht gemountet – sollen wir?
-        if !s.enabled { setNotMounted(s, .disabled); return }
+        if !Self.mayConnect(enabled: s.enabled, explicit: explicit) { setNotMounted(s, .disabled); return }
         if manuallyDisconnected.contains(s.id) && !force { setNotMounted(s, .disconnected); return }
         if authFailed.contains(s.id) && !force { setNotMounted(s, .authFailed); return }
         // Not on one of the share's networks: wait quietly (a click on the share still tries).
         if !s.networks.isEmpty, currentRouters?.isEmpty ?? true { await refreshRouters() }
-        if !anyNetwork, isAway(s) { setAway(s); return }
+        if !explicit, isAway(s) { setAway(s); return }
         if status[s.id] == .away, !isAway(s) { record(s, L("wieder in einem erlaubten Netz", "back on an allowed network")) }
         if !force, let r = retryAt[s.id], r.date > Date() { return }
 
@@ -723,6 +723,10 @@ final class Engine: ObservableObject {
     static var guestRejectedText: String { L("Server lässt keinen Gastzugang zu", "The server does not allow guest access") }
 
     /// Wartezeit nach einem fehlgeschlagenen Verbinden verdoppelt sich: 30 s, 1 min, 2 min … höchstens 15 min.
+    /// Whether a check may mount the share: auto-connect off only stops the automatic checks,
+    /// an explicit click on the share still connects it.
+    static func mayConnect(enabled: Bool, explicit: Bool) -> Bool { enabled || explicit }
+
     static func nextRetryDelay(after previous: TimeInterval?) -> TimeInterval {
         min((previous ?? 15) * 2, 900)
     }
@@ -815,7 +819,7 @@ final class Engine: ObservableObject {
         authFailed.remove(s.id)
         retryAt[s.id] = nil
         hostCache[s.host.lowercased()] = nil
-        Task { await refreshRouters(); await check(s, force: true, anyNetwork: true) }
+        Task { await refreshRouters(); await check(s, force: true, explicit: true) }
     }
 
     func disconnect(_ s: Share) {

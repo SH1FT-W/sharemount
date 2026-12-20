@@ -195,7 +195,7 @@ struct ShareRow: View {
                     .lineLimit(2)
             }
 
-            if hover && share.enabled {
+            if hover {
                 Button(action: primaryAction) {
                     Image(systemName: actionIcon).font(.system(size: 12, weight: .medium)).frame(width: 20, height: 20)
                 }
@@ -223,7 +223,7 @@ struct ShareRow: View {
                 Divider()
                 Button(L("Trennen", "Disconnect")) { engine.disconnect(share) }
             } else {
-                Button(L("Jetzt verbinden", "Connect Now")) { engine.connect(share) }.disabled(!share.enabled)
+                Button(L("Jetzt verbinden", "Connect Now")) { engine.connect(share) }
             }
             Button(L("Adresse kopieren", "Copy Address")) { copy(share.address) }
             if !share.guest { Button(L("Anmelden …", "Sign In…")) { engine.signIn(share) } }

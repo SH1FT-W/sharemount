@@ -194,6 +194,8 @@ struct ShareEditor: View {
                 TextField(L("Anzeigename", "Display Name"), text: Binding(get: { share.name ?? "" }, set: { share.name = $0 }),
                           prompt: Text(share.share.isEmpty ? L("optional", "optional") : share.share))
                 Toggle(L("Automatisch verbinden", "Connect automatically"), isOn: $share.enabled)
+                    .help(L("Aus: ShareMount verbindet die Freigabe nicht von selbst, ein Klick auf sie im Menü verbindet sie trotzdem.",
+                            "Off: ShareMount does not connect the share by itself, but clicking it in the menu still connects it."))
                 TextField(L("Wake on LAN", "Wake on LAN"), text: Binding(get: { share.wakeMAC ?? "" }, set: { share.wakeMAC = $0 }),
                           prompt: Text(L("MAC-Adresse des Servers, optional", "Server MAC address, optional")))
                     .help(L("Antwortet der Server nicht, weckt ShareMount ihn vor dem Verbinden und wartet bis zu \(Int(Engine.wakeTimeout)) s. Nur in einem der Netze unter „Nur in bestimmten Netzen“. Gilt für alle Freigaben auf diesem Server.",
@@ -208,6 +210,7 @@ struct ShareEditor: View {
                                 TextField("", text: Binding(get: { share.networks.first { $0.router == n.router }?.name ?? "" }, set: { v in
                                     if let i = share.networks.firstIndex(where: { $0.router == n.router }) { share.networks[i].name = v }
                                 })).labelsHidden()
+                                    .accessibilityLabel(L("Name des Netzes", "Network name"))
                                 Text(n.router).font(.caption.monospaced()).foregroundStyle(.secondary)
                                 Button { share.networks.removeAll { $0.router == n.router } } label: { Image(systemName: "minus.circle") }
                                     .buttonStyle(.borderless)

@@ -192,6 +192,11 @@ struct SelfTest {
         let pg = Share.parse(address: "smb://guest@nas.local/Public")
         expect(pg?.user.map(Share.isGuestUser) == true, "smb://guest@… erkennt den Gast")
 
+        print("Automatik aus")
+        expect(Engine.mayConnect(enabled: true, explicit: false), "Automatik an → Prüfung verbindet")
+        expect(!Engine.mayConnect(enabled: false, explicit: false), "Automatik aus → Prüfung verbindet nicht")
+        expect(Engine.mayConnect(enabled: false, explicit: true), "Automatik aus → Klick verbindet trotzdem")
+
         print("Neuversuch nach Netzwechsel")
         let q0 = Date(timeIntervalSince1970: 2_000_000)
         expect(Engine.quietRetry(now: q0, settleUntil: q0.addingTimeInterval(12), used: 0), "Fehler während Netz sich setzt → leiser Neuversuch")

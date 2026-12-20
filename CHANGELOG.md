@@ -5,6 +5,16 @@ All notable changes to ShareMount. Every release is also listed with its notes o
 
 ## Unreleased
 
+### Fixed
+- **Auto-connect off no longer means "never".** A share with *Connect automatically* turned off did nothing when
+  you clicked it in the menu, and *Connect Now* was greyed out, so it could only be mounted in the Finder. A click
+  now connects it; ShareMount still never connects it by itself and does not reconnect it after a drop.
+
+### Changed
+- VoiceOver names the network name fields in the share editor, and *Connect automatically* explains what *off* means.
+
+## 26.12.3 (2026-12-20)
+
 ### Added
 - **Guest access.** *Connect as guest* in the share editor connects without a user name or password, for shares
   that allow guests. Guest shares mounted in the Finder are imported as guest shares, and an `smb://guest@…`

@@ -31,7 +31,7 @@ macOS mounts a share once and then forgets about it: after a wake-up or a NAS re
 | You are away from home | waits as *Away, paused* for shares limited to your networks |
 | The server sleeps | sends Wake on LAN first, if you entered its MAC address |
 
-**New in 26.11:** shares that connect only on the networks you choose, Wake on LAN for servers that sleep, and signed updates: the app installs an update only if its signature matches. Every change is in the [changelog](CHANGELOG.md) and the [releases](https://github.com/SH1FT-W/sharemount/releases).
+**New in 26.12:** guest access for shares without a password, *Add Share…* right in the empty menu, reordering shares with the keyboard, and fewer false alarms right after a wake-up or a network change. Every change is in the [changelog](CHANGELOG.md) and the [releases](https://github.com/SH1FT-W/sharemount/releases).
 
 <a id="get-started"></a><a id="install"></a><a id="set-up"></a>
 ## Get started
@@ -82,7 +82,7 @@ Styled like the Wi-Fi and Bluetooth menus of macOS 26 and 27.
 
 | In the menu | Shows or does |
 |:--|:--|
-| Share row | Free space and connection time. A click opens it in the Finder, connects it or asks you to sign in. |
+| Share row | Free space and connection time. A click opens it in the Finder, connects it or asks you to sign in. With *Connect automatically* off, ShareMount only connects the share when you click it. |
 | *Server not reachable* | The server does not answer on port 445. ShareMount keeps trying. |
 | Key icon | The login was rejected. Click the share and sign in again. |
 | *Away, paused* | The Mac is not on one of the share's networks. A click still connects, for example over a VPN. |

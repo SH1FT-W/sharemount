@@ -292,7 +292,7 @@ h1 em, h2 em { color: inherit; font-style: inherit; }
         <a class="btn ghost" href="https://github.com/SH1FT-W/sharemount"><span class="en">View on GitHub</span><span class="de">Auf GitHub ansehen</span></a>
       </div>
       <p class="meta reveal d3">
-        <span class="pill"><i></i><span id="sharemount-version">Version 26.10.7</span></span>
+        <span class="pill"><i></i><span id="sharemount-version">Version 26.12.4</span></span>
         <span class="en">macOS 14 or later &middot; Apple silicon &middot; Free and open source</span><span class="de">macOS 14 oder neuer &middot; Apple Chip &middot; Kostenlos und Open Source</span>
       </p>
     </div>
@@ -329,28 +329,28 @@ h1 em, h2 em { color: inherit; font-style: inherit; }
 <section id="new" class="tint">
   <div class="wrap">
     <div class="head center reveal">
-      <p class="eyebrow"><span class="en">New in 26.10</span><span class="de">Neu in 26.10</span></p>
-      <h2><span class="en">One Mac.<br>Several users.</span><span class="de">Ein Mac.<br>Mehrere Benutzer.</span></h2>
-      <p class="lead"><span class="en">ShareMount is at home on a shared Mac now. Plus Liquid Glass buttons on macOS 26 and 27 and servers with a plain IPv6 address. Every change is in the <a href="https://github.com/SH1FT-W/sharemount/releases">releases</a>.</span><span class="de">ShareMount ist jetzt auf einem gemeinsam genutzten Mac zu Hause. Dazu Knöpfe im Liquid-Glass-Stil auf macOS 26 und 27 und Server mit reiner IPv6-Adresse. Jede Änderung steht in den <a href="https://github.com/SH1FT-W/sharemount/releases">Releases</a>.</span></p>
+      <p class="eyebrow"><span class="en">New in 26.12</span><span class="de">Neu in 26.12</span></p>
+      <h2><span class="en">Easier to set up.<br>Quieter to run.</span><span class="de">Leichter eingerichtet.<br>Ruhiger im Betrieb.</span></h2>
+      <p class="lead"><span class="en">Guest shares, a first share straight from the menu and fewer false alarms after a wake-up. Every change is in the <a href="https://github.com/SH1FT-W/sharemount/releases">releases</a>.</span><span class="de">Gastfreigaben, die erste Freigabe direkt aus dem Menü und weniger Fehlalarme nach dem Aufwachen. Jede Änderung steht in den <a href="https://github.com/SH1FT-W/sharemount/releases">Releases</a>.</span></p>
     </div>
     <div class="bento">
       <div class="b s8 reveal">
         <div class="txt">
-          <span class="k"><span class="en">Multiple users</span><span class="de">Mehrere Benutzer</span></span>
-          <h3><span class="en">Only your own mounts.</span><span class="de">Nur deine eigenen Freigaben.</span></h3>
-          <p><span class="en">With fast user switching, every signed-in user runs their own ShareMount. It only looks at the shares you mounted yourself and leaves the other users' mounts alone.</span><span class="de">Beim schnellen Benutzerwechsel hat jeder angemeldete Benutzer sein eigenes ShareMount. Es kümmert sich nur um die Freigaben, die du selbst verbunden hast, und lässt die der anderen in Ruhe.</span></p>
+          <span class="k"><span class="en">Setup</span><span class="de">Einrichtung</span></span>
+          <h3><span class="en">Guests welcome.</span><span class="de">Gäste willkommen.</span></h3>
+          <p><span class="en">Tick <i>Connect as guest</i> for shares that need no password. Guest shares you mounted in the Finder are imported as guest shares, and an <code>smb://guest@…</code> address turns the option on.</span><span class="de">Für Freigaben ohne Passwort reicht ein Haken bei <i>Als Gast verbinden</i>. Im Finder als Gast verbundene Freigaben werden als Gastfreigaben übernommen, und eine Adresse <code>smb://guest@…</code> setzt den Haken von selbst.</span></p>
           <ul class="list">
-            <li><span class="en">Another user's mounts are never shown as yours or disconnected by you.</span><span class="de">Freigaben eines anderen Benutzers werden nie als deine angezeigt oder von dir getrennt.</span></li>
-            <li><span class="en">If someone else already uses <code>/Volumes/Name</code>, yours is mounted at <code>Name-1</code> without a warning.</span><span class="de">Belegt jemand anderes schon <code>/Volumes/Name</code>, landet deine ohne Warnung unter <code>Name-1</code>.</span></li>
-            <li><span class="en">While your session is in the background, checking and reconnecting go on. Windows wait until you are back.</span><span class="de">Ist deine Sitzung im Hintergrund, laufen Prüfen und Verbinden weiter. Fenster warten, bis du zurück bist.</span></li>
+            <li><span class="en">Right after the first launch the menu offers <i>Add Share…</i> and opens the share editor directly.</span><span class="de">Gleich nach dem ersten Start bietet das Menü <i>Freigabe hinzufügen …</i> und öffnet direkt den Editor.</span></li>
+            <li><span class="en">Reorder shares with ⌥⌘↑ and ⌥⌘↓ or the arrow buttons. VoiceOver offers <i>Move Up</i> and <i>Move Down</i>.</span><span class="de">Reihenfolge mit ⌥⌘↑ und ⌥⌘↓ oder den Pfeilknöpfen ändern. VoiceOver bietet <i>Nach oben</i> und <i>Nach unten</i>.</span></li>
+            <li><span class="en">With <i>Connect automatically</i> off, a click on the share in the menu still connects it.</span><span class="de">Ist <i>Automatisch verbinden</i> aus, verbindet ein Klick auf die Freigabe im Menü sie trotzdem.</span></li>
           </ul>
         </div>
       </div>
       <div class="b s4 reveal d1">
         <div class="txt">
-          <span class="k"><span class="en">Multiple users</span><span class="de">Mehrere Benutzer</span></span>
-          <h3><span class="en">Updates from any account.</span><span class="de">Updates aus jedem Konto.</span></h3>
-          <p><span class="en">If the app belongs to another user, macOS asks for an administrator password and the app keeps its owner. After one user installs an update, ShareMount restarts by itself for the others. Mounts stay connected.</span><span class="de">Gehört die App einem anderen Benutzer, fragt macOS nach einem Administrator-Passwort, und die App behält ihren Besitzer. Installiert ein Benutzer ein Update, startet ShareMount bei den anderen von selbst neu. Freigaben bleiben verbunden.</span></p>
+          <span class="k"><span class="en">Reliability</span><span class="de">Zuverlässigkeit</span></span>
+          <h3><span class="en">Calm after a wake-up.</span><span class="de">Ruhig nach dem Aufwachen.</span></h3>
+          <p><span class="en">If a mount fails right after waking up or switching networks, ShareMount tries again after 10 seconds, up to twice, without an alarm. Errors are described in words, and a network drop no longer shows as <i>Invalid address</i>.</span><span class="de">Klappt ein Mount direkt nach dem Aufwachen oder einem Netzwechsel nicht, versucht ShareMount es nach 10 Sekunden still noch bis zu zweimal. Fehler stehen in Worten da, und ein Netzabbruch erscheint nicht mehr als <i>Ungültige Adresse</i>.</span></p>
         </div>
       </div>
     </div>
