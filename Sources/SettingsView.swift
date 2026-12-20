@@ -24,15 +24,16 @@ struct SharesTab: View {
     @EnvironmentObject var router: Router
     @State private var info = ""
     @State private var removing: Share?
+    @State private var selected: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            List {
+            List(selection: $selected) {
                 if engine.shares.isEmpty {
                     Text(L("Noch keine Freigaben. „Hinzufügen“ oder eine im Finder verbundene übernehmen.", "No shares yet. Click “Add” or import one that is connected in the Finder."))
                         .foregroundStyle(.secondary).padding(.vertical, 8)
                 }
-                ForEach(engine.shares) { s in row(s) }
+                ForEach(engine.shares) { s in row(s).tag(s.id) }
                     .onMove { engine.move(from: $0, to: $1) }
             }
             .listStyle(.inset(alternatesRowBackgrounds: false))
@@ -47,6 +48,20 @@ struct SharesTab: View {
                     info = n == 0 ? L("Keine neuen SMB-Freigaben eingebunden.", "No new SMB shares are connected.") : L("\(n) übernommen.", "\(n) added.")
                 }
                 .help(L("Freigaben übernehmen, die gerade per Finder eingebunden sind", "Add shares that are currently connected in the Finder"))
+                // Reorder without dragging: select a share, then ⌥⌘↑ / ⌥⌘↓ (or these buttons).
+                ControlGroup {
+                    Button { moveSelected(-1) } label: { Image(systemName: "chevron.up") }
+                        .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+                        .disabled(!canMoveSelected(-1))
+                        .help(L("Ausgewählte Freigabe nach oben (⌥⌘↑)", "Move the selected share up (⌥⌘↑)"))
+                        .accessibilityLabel(L("Nach oben", "Move Up"))
+                    Button { moveSelected(1) } label: { Image(systemName: "chevron.down") }
+                        .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+                        .disabled(!canMoveSelected(1))
+                        .help(L("Ausgewählte Freigabe nach unten (⌥⌘↓)", "Move the selected share down (⌥⌘↓)"))
+                        .accessibilityLabel(L("Nach unten", "Move Down"))
+                }
+                .fixedSize()
                 Spacer()
                 Button(L("Konfig im Finder", "Show Config in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([Store.file]) }
             }
@@ -78,6 +93,14 @@ struct SharesTab: View {
         }
     }
 
+    private func canMoveSelected(_ offset: Int) -> Bool {
+        selected.flatMap { Engine.moved(engine.shares, id: $0, by: offset) } != nil
+    }
+
+    private func moveSelected(_ offset: Int) {
+        if let id = selected { engine.move(id, by: offset) }
+    }
+
     private func row(_ s: Share) -> some View {
         let st = engine.status[s.id] ?? .checking
         let cred = engine.credentials(for: s)
@@ -92,7 +115,7 @@ struct SharesTab: View {
                 }
                 Text(s.address).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 switch cred {
-                case .system: EmptyView()
+                case .system, .guest: EmptyView()
                 case .none:
                     Label(L("Kein Passwort im Schlüsselbund: „Anmelden“", "No password in the keychain: “Sign In”"), systemImage: "key")
                         .font(.caption).foregroundStyle(.orange)
@@ -100,7 +123,7 @@ struct SharesTab: View {
                 if st.isProblem || st == .away { Text(st.text).font(.caption).foregroundStyle(st.isProblem ? st.color : Color.secondary) }
             }
             Spacer()
-            if cred != .system || st == .authFailed {
+            if !s.guest && (cred != .system || st == .authFailed) {
                 Button(L("Anmelden …", "Sign In…")) { engine.signIn(s) }.disabled(engine.signingIn != nil)
             }
             Button(L("Bearbeiten", "Edit")) { router.editing = s }
@@ -110,6 +133,8 @@ struct SharesTab: View {
                 .accessibilityLabel(L("Entfernen", "Remove"))
         }
         .padding(.vertical, 4)
+        .accessibilityAction(named: L("Nach oben", "Move Up")) { engine.move(s.id, by: -1) }
+        .accessibilityAction(named: L("Nach unten", "Move Down")) { engine.move(s.id, by: 1) }
     }
 }
 
@@ -161,7 +186,11 @@ struct ShareEditor: View {
                     .accessibilityLabel(L("SMB-Server im Netzwerk", "SMB servers on the network"))
                 }
                 TextField(L("Freigabe", "Share"), text: $share.share, prompt: Text("Media"))
-                TextField(L("Benutzer", "User"), text: $share.user)
+                Toggle(L("Als Gast verbinden", "Connect as guest"), isOn: $share.guest)
+                    .help(L("Ohne Benutzer und Passwort, für Freigaben mit Gastzugang", "Without a user name or password, for shares that allow guest access"))
+                if !share.guest {
+                    TextField(L("Benutzer", "User"), text: $share.user)
+                }
                 TextField(L("Anzeigename", "Display Name"), text: Binding(get: { share.name ?? "" }, set: { share.name = $0 }),
                           prompt: Text(share.share.isEmpty ? L("optional", "optional") : share.share))
                 Toggle(L("Automatisch verbinden", "Connect automatically"), isOn: $share.enabled)
@@ -226,7 +255,8 @@ struct ShareEditor: View {
                     .font(.caption).foregroundStyle(.orange)
             }
             HStack {
-                Text(L("Das Passwort fragt danach „Anmelden …“ ab, macOS sichert es im Schlüsselbund.", "“Sign In…” asks for the password afterwards, and macOS saves it in the keychain."))
+                Text(share.guest ? L("Gastzugang braucht kein Passwort.", "Guest access needs no password.")
+                     : L("Das Passwort fragt danach „Anmelden …“ ab, macOS sichert es im Schlüsselbund.", "“Sign In…” asks for the password afterwards, and macOS saves it in the keychain."))
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(L("Abbrechen", "Cancel"), action: onCancel).keyboardShortcut(.cancelAction)
@@ -234,6 +264,7 @@ struct ShareEditor: View {
                     share.host = share.host.trimmingCharacters(in: .whitespaces)
                     share.share = share.share.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
                     share.user = share.user.trimmingCharacters(in: .whitespaces)
+                    if share.user.isEmpty { share.user = NSUserName() }   // guest: keep a user for turning it off later
                     share.wakeMAC = share.wakeMAC.flatMap(NetworkIdentity.normalizeMAC)
                     if !limitNetworks { share.networks = [] }
                     for i in share.networks.indices where share.networks[i].name.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -243,7 +274,7 @@ struct ShareEditor: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(share.host.trimmingCharacters(in: .whitespaces).isEmpty || share.share.isEmpty
-                          || share.user.isEmpty || duplicate != nil || wakeMACInvalid
+                          || (share.user.isEmpty && !share.guest) || duplicate != nil || wakeMACInvalid
                           || (limitNetworks && share.networks.isEmpty))
             }
         }
@@ -308,7 +339,7 @@ struct ShareEditor: View {
         guard v.contains("/") || v.contains("\\"), let p = Share.parse(address: v) else { return }
         share.host = p.host
         share.share = p.share
-        if let u = p.user, !u.isEmpty { share.user = u }
+        if let u = p.user, !u.isEmpty { if Share.isGuestUser(u) { share.guest = true } else { share.user = u } }
         test = L("Adresse übernommen", "Address applied")
     }
 
@@ -330,7 +361,7 @@ struct ShareEditor: View {
         }
         share.host = p.host
         share.share = p.share
-        if let u = p.user, !u.isEmpty { share.user = u }
+        if let u = p.user, !u.isEmpty { if Share.isGuestUser(u) { share.guest = true } else { share.user = u } }
         test = L("Übernommen", "Applied")
     }
 

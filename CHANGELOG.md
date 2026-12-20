@@ -5,6 +5,18 @@ All notable changes to ShareMount. Every release is also listed with its notes o
 
 ## Unreleased
 
+### Added
+- **Guest access.** *Connect as guest* in the share editor connects without a user name or password, for shares
+  that allow guests. Guest shares mounted in the Finder are imported as guest shares, and an `smb://guest@…`
+  address turns the option on.
+- **Reorder with the keyboard.** Select a share in the Shares settings and press ⌥⌘↑ or ⌥⌘↓ (or use the new arrow
+  buttons). VoiceOver offers *Move Up* and *Move Down* on every share.
+
+### Changed
+- **Quieter after a network change.** When a mount fails right after waking up or switching networks, ShareMount
+  tries again after 10 seconds (up to twice) without marking it as a problem in the log, instead of waiting
+  30 seconds or longer.
+
 ## 26.12.2 (2026-12-20)
 
 ### Added

@@ -31,6 +31,8 @@ final class Engine: ObservableObject {
     private var strikes: [UUID: (count: Int, since: Date)] = [:]
     private var retryAt: [UUID: (date: Date, delay: TimeInterval)] = [:]
     private var failCount: [UUID: Int] = [:]
+    /// Quiet retries used up since the last wake-up or network change (see quietRetry).
+    private var quietRetries: [UUID: Int] = [:]
     private var notified: Set<UUID> = []
     private var hostCache: [String: (date: Date, ok: Bool)] = [:]
     /// IPv4 gateways of the current network path and the router MACs found for them
@@ -206,6 +208,7 @@ final class Engine: ObservableObject {
     private func settle(_ seconds: TimeInterval) {
         settleUntil = max(settleUntil, Date().addingTimeInterval(seconds))
         strikes.removeAll()
+        quietRetries.removeAll()
         hostCache.removeAll()
     }
 
@@ -251,7 +254,7 @@ final class Engine: ObservableObject {
 
     private func forget(_ id: UUID) {
         status[id] = nil; usage[id] = nil; connectedSince[id] = nil; events[id] = nil
-        strikes[id] = nil; retryAt[id] = nil; failCount[id] = nil; blockedPaths[id] = nil; misplaced[id] = nil
+        strikes[id] = nil; retryAt[id] = nil; failCount[id] = nil; quietRetries[id] = nil; blockedPaths[id] = nil; misplaced[id] = nil
         credentialState[id] = nil
         authFailed.remove(id); manuallyDisconnected.remove(id); notified.remove(id)
     }
@@ -289,6 +292,7 @@ final class Engine: ObservableObject {
         status[s.id] = .mounted(path)
         retryAt[s.id] = nil
         failCount[s.id] = 0
+        quietRetries[s.id] = nil
         strikes[s.id] = nil
         authFailed.remove(s.id)
         if notified.remove(s.id) != nil {
@@ -456,7 +460,7 @@ final class Engine: ObservableObject {
             usage[s.id] = await Mounter.probe(path)
             setMounted(s, path)
             noteBlockedPath(s, path)
-        case .failure(let err) where err.isAuth:
+        case .failure(let err) where err.isAuth && !s.guest:
             authFailed.insert(s.id)
             retryAt[s.id] = nil
             record(s, pw ? L("Anmeldung abgelehnt, keine automatischen Versuche mehr bis zur neuen Anmeldung",
@@ -467,14 +471,25 @@ final class Engine: ObservableObject {
                                   "The server rejected the user name or password. Choose “Sign In…” in the menu.")
                                 : L("Kein Passwort im Schlüsselbund. Im Menü „Anmelden …“ wählen.",
                                     "No password in the keychain. Choose “Sign In…” in the menu."))
+        case .failure(let err) where Self.quietRetry(now: Date(), settleUntil: settleUntil, used: quietRetries[s.id] ?? 0):
+            // Right after a wake-up or network change the server is often not ready yet: try again shortly,
+            // without a problem mark, a notification or a longer wait.
+            quietRetries[s.id, default: 0] += 1
+            let text = s.guest && err.isAuth ? Self.guestRejectedText : err.text
+            record(s, L("\(text) direkt nach Netzwechsel, neuer Versuch in \(Int(Self.quietRetryDelay)) s",
+                        "\(text) right after a network change, trying again in \(Int(Self.quietRetryDelay)) s"))
+            setNotMounted(s, .checking)
+            retryAt[s.id] = nil
+            recheck(s, after: Self.quietRetryDelay)
         case .failure(let err):
+            let text = s.guest && err.isAuth ? Self.guestRejectedText : err.text
             let delay = Self.nextRetryDelay(after: retryAt[s.id]?.delay)
             retryAt[s.id] = (Date().addingTimeInterval(delay), delay)
             let n = (failCount[s.id] ?? 0) + 1
             failCount[s.id] = n
-            record(s, "\(err.text), " + L("nächster Versuch in \(Self.duration(delay))", "next attempt in \(Self.duration(delay))"), problem: true)
-            setNotMounted(s, .failed(err.text))
-            if n == 3 { problemNotice(s, L("Verbinden klappt nicht: \(err.text). ShareMount versucht es weiter.", "Can’t connect: \(err.text). ShareMount keeps trying.")) }
+            record(s, "\(text), " + L("nächster Versuch in \(Self.duration(delay))", "next attempt in \(Self.duration(delay))"), problem: true)
+            setNotMounted(s, .failed(text))
+            if n == 3 { problemNotice(s, L("Verbinden klappt nicht: \(text). ShareMount versucht es weiter.", "Can’t connect: \(text). ShareMount keeps trying.")) }
         }
     }
 
@@ -696,6 +711,17 @@ final class Engine: ObservableObject {
         return strikes >= need && now.timeIntervalSince(since) >= span
     }
 
+    /// A mount that fails while the network is still settling after a wake-up or network change (or shortly
+    /// after) is retried quietly: at most `quietRetryLimit` times, `quietRetryDelay` apart, without a problem mark.
+    static let quietRetryDelay: TimeInterval = 10
+    static let quietRetryLimit = 2
+    static let quietRetryGrace: TimeInterval = 15
+    static func quietRetry(now: Date, settleUntil: Date, used: Int) -> Bool {
+        used < quietRetryLimit && now < settleUntil.addingTimeInterval(quietRetryGrace)
+    }
+
+    static var guestRejectedText: String { L("Server lässt keinen Gastzugang zu", "The server does not allow guest access") }
+
     /// Wartezeit nach einem fehlgeschlagenen Verbinden verdoppelt sich: 30 s, 1 min, 2 min … höchstens 15 min.
     static func nextRetryDelay(after previous: TimeInterval?) -> TimeInterval {
         min((previous ?? 15) * 2, 900)
@@ -716,18 +742,18 @@ final class Engine: ObservableObject {
     /// ShareMount liest es nie selbst, also keine Nachfragen nach Updates.
     /// Zweiter Wert: ob überhaupt ein Passwort vorhanden war.
     private func mountWithStoredCredentials(_ s: Share) async -> (Result<String, MountError>, Bool) {
-        let system = Keychain.hasSystemPassword(user: s.user, host: s.host)
+        let system = !s.guest && Keychain.hasSystemPassword(user: s.user, host: s.host)
         return (await Mounter.mount(s, password: nil), system)
     }
 
     /// Wo liegt das Passwort für diese Freigabe?
-    enum Credentials { case system, none }
+    enum Credentials { case system, none, guest }
 
     /// Nur Metadaten-Abfragen – löst nie eine Schlüsselbund-Nachfrage aus. Ergebnis gecacht für die Oberfläche.
     func refreshCredentials() {
         var map: [UUID: Credentials] = [:]
         for s in shares {
-            map[s.id] = Keychain.hasSystemPassword(user: s.user, host: s.host) ? .system : Credentials.none
+            map[s.id] = s.guest ? .guest : Keychain.hasSystemPassword(user: s.user, host: s.host) ? .system : Credentials.none
         }
         credentialState = map
     }
@@ -738,6 +764,7 @@ final class Engine: ObservableObject {
     /// für immer ohne eigene Passwörter. Ist die Freigabe verbunden, wird sie dafür kurz getrennt.
     @Published private(set) var signingIn: UUID?
     func signIn(_ s: Share) {
+        if s.guest { connect(s); return }      // nothing to sign in with
         guard signingIn == nil else { return }
         signingIn = s.id
         manuallyDisconnected.remove(s.id)
@@ -883,10 +910,25 @@ final class Engine: ObservableObject {
         persist()
     }
 
+    /// Keyboard and VoiceOver: one place up (-1) or down (+1).
+    func move(_ id: UUID, by offset: Int) {
+        guard let new = Self.moved(shares, id: id, by: offset) else { return }
+        shares = new
+        persist()
+    }
+
+    /// The list with the share moved by `offset` places, nil if it is already at that end (or unknown).
+    static func moved(_ list: [Share], id: UUID, by offset: Int) -> [Share]? {
+        guard let i = list.firstIndex(where: { $0.id == id }), list.indices.contains(i + offset), offset != 0 else { return nil }
+        var list = list
+        list.insert(list.remove(at: i), at: i + offset)
+        return list
+    }
+
     /// Eine einzelne fremde Freigabe übernehmen (Menü „Weitere SMB-Freigaben“).
     func adopt(_ m: MountInfo) {
         guard !shares.contains(where: { $0.matches(host: m.host, share: m.share) }) else { return }
-        shares.append(Share(host: m.host, share: m.share, user: m.user.isEmpty ? NSUserName() : m.user))
+        shares.append(Share(adopting: m))
         persist()
         refreshCredentials()
         schedule(after: 0)
@@ -896,7 +938,7 @@ final class Engine: ObservableObject {
     func importCurrentMounts() -> Int {
         var added = 0
         for m in Mounter.current() where !shares.contains(where: { $0.matches(host: m.host, share: m.share) }) {
-            shares.append(Share(host: m.host, share: m.share, user: m.user.isEmpty ? NSUserName() : m.user))
+            shares.append(Share(adopting: m))
             added += 1
         }
         if added > 0 { persist(); refreshCredentials() }

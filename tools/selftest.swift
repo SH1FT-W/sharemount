@@ -176,6 +176,37 @@ struct SelfTest {
         synced = Engine.syncWakeMAC([b, c], edited: c.id, previous: .some("00:11:32:aa:bb:cc"))
         expect(synced[0].wakeMAC == nil && synced[1].wakeMAC == nil, "vorbefüllte MAC geleert → bleibt geleert")
 
+        print("Gastzugang")
+        var g = Share(host: "nas.local", share: "Public", user: "u")
+        expect(!String(decoding: try! Store.encode([g]), as: UTF8.self).contains("guest"), "ohne Gast bleibt shares.json wie bisher")
+        g.guest = true
+        let gBack = try? JSONDecoder().decode([Share].self, from: try! Store.encode([g]))
+        expect(gBack?.first?.guest == true, "Gast wird gespeichert und gelesen")
+        expect(g.address == "smb://nas.local/Public", "Gast-Adresse ohne Benutzer")
+        expect((try? JSONDecoder().decode([Share].self, from: Data(#"[{"host":"h","share":"s","guest":"ja"}]"#.utf8)))?.first?.guest == false,
+               "kaputter Gast-Wert → kein Gast statt Datei unlesbar")
+        expect(Share.isGuestUser("GUEST:") && Share.isGuestUser("guest") && !Share.isGuestUser("guesthouse") && !Share.isGuestUser("alex"), "Gast-Benutzer erkannt")
+        let gm = Mounter.parse(from: "//GUEST:@nas.local/Public", path: "/Volumes/Public")
+        expect(gm.map { Share(adopting: $0).guest } == true && gm.map { Share(adopting: $0).user } == NSUserName(), "Finder-Gastmount wird als Gast übernommen")
+        expect(gm.map { Share(adopting: MountInfo(host: $0.host, share: $0.share, user: "alex", path: $0.path)).guest } == false, "normaler Mount bleibt mit Benutzer")
+        let pg = Share.parse(address: "smb://guest@nas.local/Public")
+        expect(pg?.user.map(Share.isGuestUser) == true, "smb://guest@… erkennt den Gast")
+
+        print("Neuversuch nach Netzwechsel")
+        let q0 = Date(timeIntervalSince1970: 2_000_000)
+        expect(Engine.quietRetry(now: q0, settleUntil: q0.addingTimeInterval(12), used: 0), "Fehler während Netz sich setzt → leiser Neuversuch")
+        expect(Engine.quietRetry(now: q0.addingTimeInterval(10), settleUntil: q0, used: 1), "kurz danach noch leise")
+        expect(!Engine.quietRetry(now: q0, settleUntil: q0.addingTimeInterval(12), used: 2), "höchstens 2 leise Versuche, dann normal mit [!]")
+        expect(!Engine.quietRetry(now: q0.addingTimeInterval(16), settleUntil: q0, used: 0), "lange nach dem Netzwechsel → normaler Fehler")
+        expect(!Engine.quietRetry(now: q0, settleUntil: .distantPast, used: 0), "ohne Netzwechsel → normaler Fehler")
+
+        print("Reihenfolge per Tastatur")
+        let r1 = Share(host: "h", share: "a", user: "u"), r2 = Share(host: "h", share: "b", user: "u"), r3 = Share(host: "h", share: "c", user: "u")
+        expect(Engine.moved([r1, r2, r3], id: r2.id, by: -1)?.map(\.share) == ["b", "a", "c"], "nach oben")
+        expect(Engine.moved([r1, r2, r3], id: r2.id, by: 1)?.map(\.share) == ["a", "c", "b"], "nach unten")
+        expect(Engine.moved([r1, r2, r3], id: r1.id, by: -1) == nil && Engine.moved([r1, r2, r3], id: r3.id, by: 1) == nil, "am Rand: nichts")
+        expect(Engine.moved([r1, r2], id: UUID(), by: 1) == nil, "unbekannte Freigabe: nichts")
+
         print("Updates")
         expect(UpdateCore.isNewer("2.0", than: "1.7"), "2.0 > 1.7")
         expect(UpdateCore.isNewer("1.10", than: "1.9"), "1.10 > 1.9")

@@ -13,12 +13,14 @@ struct Share: Codable, Identifiable, Hashable {
     var networks: [KnownNetwork] = []
     /// MAC address of the server for Wake on LAN (since 26.11, optional). Applies to all shares on the same server.
     var wakeMAC: String?
+    /// Connect as guest, without a user name or password (since 26.12, optional).
+    var guest = false
 
     var displayName: String {
         let n = name?.trimmingCharacters(in: .whitespaces) ?? ""
         return n.isEmpty ? share : n
     }
-    var address: String { "smb://\(user)@\(host)/\(share)" }
+    var address: String { guest ? "smb://\(host)/\(share)" : "smb://\(user)@\(host)/\(share)" }
 
     var url: URL? {
         var c = URLComponents()
@@ -42,7 +44,7 @@ struct Share: Codable, Identifiable, Hashable {
         self.host = host; self.share = share; self.user = user; self.enabled = enabled; self.name = name
     }
 
-    enum CodingKeys: String, CodingKey { case id, host, share, user, enabled, name, networks, wakeMAC }
+    enum CodingKeys: String, CodingKey { case id, host, share, user, enabled, name, networks, wakeMAC, guest }
 
     // Tolerant beim Lesen, falls shares.json von Hand bearbeitet wird.
     init(from decoder: Decoder) throws {
@@ -55,6 +57,7 @@ struct Share: Codable, Identifiable, Hashable {
         name = try c.decodeIfPresent(String.self, forKey: .name)
         networks = KnownNetwork.decodeList(from: c, forKey: .networks)
         wakeMAC = try? c.decodeIfPresent(String.self, forKey: .wakeMAC)
+        guest = (try? c.decodeIfPresent(Bool.self, forKey: .guest)) ?? false
     }
 
     func encode(to encoder: Encoder) throws {
@@ -68,6 +71,19 @@ struct Share: Codable, Identifiable, Hashable {
         // Only written when set, so files without these features stay as they were.
         if !networks.isEmpty { try c.encode(networks, forKey: .networks) }
         if let wakeMAC, !wakeMAC.trimmingCharacters(in: .whitespaces).isEmpty { try c.encode(wakeMAC, forKey: .wakeMAC) }
+        if guest { try c.encode(true, forKey: .guest) }
+    }
+
+    /// The Finder mounts guest shares as "//GUEST:@host/share".
+    static func isGuestUser(_ user: String) -> Bool {
+        user.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).first?.lowercased() == "guest"
+    }
+
+    /// A share for a mount found on this Mac (import or adopt): a Finder guest mount stays a guest share.
+    init(adopting m: MountInfo) {
+        let guest = Self.isGuestUser(m.user)
+        self.init(host: m.host, share: m.share, user: guest || m.user.isEmpty ? NSUserName() : m.user)
+        self.guest = guest
     }
 
     func matches(host h: String, share s: String) -> Bool {

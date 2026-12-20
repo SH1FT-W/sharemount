@@ -48,8 +48,8 @@ You need macOS 14 Sonoma or later (built and tested on macOS 27) on a Mac with A
 
    On macOS 14 you can also right-click the app and choose **Open**. After that ShareMount updates itself.
 2. **Open the menu.** A drive icon appears in the menu bar (there is no Dock icon). Allow notifications and, if asked, access to the local network.
-3. **Add your shares.** Choose **Settings… > Add** and type the share, pick a server found via Bonjour or paste an `smb://` address. **Import Connected** adopts shares you already mounted in the Finder.
-4. **Sign in once.** If macOS has no password for a share yet, click it (or **Sign In…**), enter the password in the standard macOS window and tick **Remember this password in my keychain**.
+3. **Add your shares.** Choose **Settings… > Add** and type the share, pick a server found via Bonjour or paste an `smb://` address. **Import Connected** adopts shares you already mounted in the Finder. For a share with guest access, tick **Connect as guest**. To change the order, drag a share or select it and press ⌥⌘↑ or ⌥⌘↓.
+4. **Sign in once** (not needed for guest shares). If macOS has no password for a share yet, click it (or **Sign In…**), enter the password in the standard macOS window and tick **Remember this password in my keychain**.
 5. **Turn on Open at Login** in the menu, so ShareMount is there after every restart.
 
 With iCloud Drive on, the list of shares (not the passwords) is shared between your Macs.

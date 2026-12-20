@@ -226,7 +226,7 @@ struct ShareRow: View {
                 Button(L("Jetzt verbinden", "Connect Now")) { engine.connect(share) }.disabled(!share.enabled)
             }
             Button(L("Adresse kopieren", "Copy Address")) { copy(share.address) }
-            Button(L("Anmelden …", "Sign In…")) { engine.signIn(share) }
+            if !share.guest { Button(L("Anmelden …", "Sign In…")) { engine.signIn(share) } }
             Divider()
             Button(L("Bearbeiten …", "Edit…"), action: edit)
         }

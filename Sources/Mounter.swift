@@ -196,12 +196,13 @@ enum Mounter {
             }
             let open = NSMutableDictionary()
             open[kNAUIOptionKey as String] = ui ? kNAUIOptionForceUI : kNAUIOptionNoUI   // sonst niemals Dialoge
+            if s.guest { open[kNetFSUseGuestKey as String] = true }   // guest login: no user, no keychain
             let opts = NSMutableDictionary()
             opts[kNetFSSoftMountKey as String] = true             // Zugriffe laufen in Timeout statt ewig zu hängen
             var request: AsyncRequestID?
             let rc = NetFSMountURLAsync(url as CFURL, nil,
-                                        s.user as CFString,
-                                        password.map { $0 as CFString },
+                                        s.guest ? nil : s.user as CFString,
+                                        s.guest ? nil : password.map { $0 as CFString },
                                         open, opts, &request,
                                         DispatchQueue.global(qos: .userInitiated)) { status, _, points in
                 let paths = points as? [String] ?? []
