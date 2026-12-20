@@ -3,7 +3,7 @@
 All notable changes to ShareMount. Every release is also listed with its notes on the
 [releases page](https://github.com/SH1FT-W/sharemount/releases).
 
-## Unreleased
+## 26.12.4 (2026-12-20)
 
 ### Fixed
 - **Auto-connect off no longer means "never".** A share with *Connect automatically* turned off did nothing when
