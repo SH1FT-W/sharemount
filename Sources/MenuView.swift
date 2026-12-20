@@ -21,9 +21,13 @@ struct MenuView: View {
             SectionHeader(title: L("Freigaben", "Shares"))
             VStack(spacing: 0) {
                 if engine.shares.isEmpty {
-                    Text(L("Noch keine Freigaben. In den Einstellungen hinzufügen.", "No shares yet. Add one in Settings."))
+                    Text(L("Noch keine Freigaben.", "No shares yet."))
                         .font(.system(size: 12)).foregroundStyle(.secondary)
-                        .padding(.horizontal, 9).padding(.vertical, 6)
+                        .padding(.horizontal, 9).padding(.top, 6).padding(.bottom, 2)
+                    // First launch: open the share editor straight away instead of pointing at Settings.
+                    MenuItem(title: L("Freigabe hinzufügen …", "Add Share…"), icon: "plus.circle") {
+                        settings(edit: Share(host: "", share: "", user: NSUserName()))
+                    }
                 }
                 ForEach(engine.shares) { s in
                     ShareRow(share: s, status: engine.status[s.id] ?? .checking, usage: engine.usage[s.id],

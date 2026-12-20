@@ -84,6 +84,7 @@ struct SharesTab: View {
         return HStack(spacing: 10) {
             Circle().fill(st.isMounted ? Color.accentColor : st.isProblem ? st.color : Color.secondary.opacity(0.4))
                 .frame(width: 9, height: 9).frame(width: 18)
+                .accessibilityLabel(st.text)   // the dot is the only place the status shows when all is well
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(s.displayName).fontWeight(.medium)
