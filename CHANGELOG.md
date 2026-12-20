@@ -5,6 +5,23 @@ All notable changes to ShareMount. Every release is also listed with its notes o
 
 ## Unreleased
 
+## 26.12.2 (2026-12-20)
+
+### Added
+- **Add Share… in the empty menu.** Right after the first launch the menu offers *Add Share…*, which opens the
+  share editor directly instead of only pointing at Settings.
+
+### Changed
+- VoiceOver reads the connection status of every share in the Shares settings, not only when something is wrong.
+
+### Fixed
+- **"Invalid address" after a network drop.** When the network went away in the middle of a mount, macOS answered
+  with a generic error that ShareMount showed as *Invalid address*, although the address was fine and the share
+  connected on the next attempt. It now says *Connection failed*; *Invalid address* is kept for addresses that
+  really cannot be used.
+- Login errors that macOS reports with its own codes (password must be changed, account restricted, no shares for
+  this user, unsupported login method or SMB version) are now described in words instead of a bare error number.
+
 ## 26.12.1 (2026-12-03)
 
 ### Fixed
