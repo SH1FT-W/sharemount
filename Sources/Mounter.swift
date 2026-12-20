@@ -186,7 +186,7 @@ enum Mounter {
     /// ui = macOS-Anmeldedialog zeigen (mit „Im Schlüsselbund sichern“) – nur auf ausdrücklichen Klick.
     static func mount(_ s: Share, password: String?, ui: Bool = false, timeout: TimeInterval = 45) async -> Result<String, MountError> {
         let timeout = ui ? 300 : timeout     // Zeit zum Tippen
-        guard let url = s.url else { return .failure(MountError(code: -1)) }
+        guard let url = s.url else { return .failure(.invalidAddress) }
         return await withCheckedContinuation { cont in
             let lock = NSLock()
             var done = false
@@ -238,6 +238,10 @@ enum Mounter {
 struct MountError: Error, Equatable {
     let code: Int32
 
+    /// Our own code for a share whose address cannot be turned into a URL. Not -1: NetFS itself answers -1
+    /// when the network drops during a mount, which was then shown as "Invalid address".
+    static let invalidAddress = MountError(code: Int32.min)
+
     /// NetFS liefert bei falschem Passwort je nach Server EAUTH, EACCES oder EPERM.
     var isAuth: Bool { code == EAUTH || code == EACCES || code == EPERM }
     /// Anmeldedialog abgebrochen (userCanceledErr / ECANCELED).
@@ -250,7 +254,15 @@ struct MountError: Error, Equatable {
         case ETIMEDOUT: return L("Zeitüberschreitung", "Timed out")
         case -128, ECANCELED: return L("Abgebrochen", "Canceled")
         case EHOSTDOWN, EHOSTUNREACH, ENETUNREACH: return L("Server nicht erreichbar", "Server not reachable")
-        case -1: return L("Ungültige Adresse", "Invalid address")
+        case Self.invalidAddress.code: return L("Ungültige Adresse", "Invalid address")
+        case -1: return L("Verbindung fehlgeschlagen", "Connection failed")
+        // NetFS's own codes (NetFS.h), shown as a bare number before.
+        case ENETFSPWDNEEDSCHANGE, ENETFSPWDPOLICY:
+            return L("Passwort muss auf dem Server geändert werden", "The password must be changed on the server")
+        case ENETFSACCOUNTRESTRICTED: return L("Konto auf dem Server gesperrt oder eingeschränkt", "Account locked or restricted on the server")
+        case ENETFSNOSHARESAVAIL: return L("Keine Freigaben für diesen Benutzer", "No shares available for this user")
+        case ENETFSNOAUTHMECHSUPP, ENETFSNOPROTOVERSSUPP:
+            return L("Server nutzt eine nicht unterstützte Anmeldung oder SMB-Version", "The server uses an unsupported login method or SMB version")
         default:
             if code > 0 && code < 200 { return L("Fehler", "Error") + " \(code): \(String(cString: strerror(code)))" }
             return L("Fehler", "Error") + " \(code)"

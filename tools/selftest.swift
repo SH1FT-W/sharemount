@@ -1,5 +1,6 @@
 // Kleine Selbsttests ohne Xcode: ./build.sh test
 import CryptoKit
+import NetFS
 import Foundation
 
 @main
@@ -262,6 +263,12 @@ struct SelfTest {
         expect(MountError(code: EAUTH).isAuth && MountError(code: EACCES).isAuth, "Auth-Fehler erkannt")
         expect(!MountError(code: ETIMEDOUT).isAuth, "Timeout ist kein Auth-Fehler")
         expect(MountError(code: -128).isCancel, "Abbruch erkannt")
+        // NetFS answers -1 when the network drops during a mount (seen right after waking up). That is not
+        // an invalid address: the same share connected 30 s later.
+        expect(MountError(code: -1).text != L("Ungültige Adresse", "Invalid address"), "NetFS -1 ist keine ungültige Adresse")
+        expect(MountError.invalidAddress.text == L("Ungültige Adresse", "Invalid address"), "eigener Code für ungültige Adresse")
+        expect([ENETFSPWDNEEDSCHANGE, ENETFSACCOUNTRESTRICTED, ENETFSNOSHARESAVAIL, ENETFSNOPROTOVERSSUPP].allSatisfy {
+            !MountError(code: $0).text.hasPrefix(L("Fehler", "Error")) }, "NetFS-Codes als Text")
         expect(Engine.duration(30) == "30 s" && Engine.duration(900) == "15 min", "Wartezeit-Text")
         expect(RelTime.short(Date().addingTimeInterval(-7200)) == L("2 Std.", "2 h"), "relative Zeit")
         expect(RelTime.connected(since: Date().addingTimeInterval(-10)) == L("seit gerade eben", "connected just now"), "verbunden seit")
