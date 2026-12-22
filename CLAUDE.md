@@ -7,11 +7,10 @@ https://sh1ft-w.github.io/sharemount/. Allgemeine Regeln (Versionen, Release-Abl
 - Repo ist **öffentlich**: nichts Persönliches in Code, Commits, Bilder (keine Namen, lokalen Pfade, Server-, Freigabe-
   oder Hostnamen, IPs). Vor jedem Release scannen (`git ls-files | grep …`, `strings` auf Bilder).
 - README, CHANGELOG, RELEASING.md, Release-Notizen und Commit-Texte auf Englisch. Oberfläche zweisprachig über
-  `L("de","en")` (`SHAREMOUNT_LANG`); Code-Kommentare englisch (bestehende deutsche nur bei Änderungen an der Datei
-  mit übersetzen).
+  `L("de","en")` (`SHAREMOUNT_LANG`).
 - **Screenshots nur mit Demo-Daten:** `./build.sh snapshot` rendert mit Beispiel-Freigaben in einem leeren Test-Home
   nach `docs/screenshots` (englisch; `SHAREMOUNT_LANG=de` für deutsch). Nie Bilder mit echten Freigaben.
-- Lokal committen ok; installieren, pushen und releasen nur nach Rückfrage.
+- Installieren nur nach Rückfrage.
 - Passwörter liest die App nicht selbst: NetFS mit `password=nil`, macOS-NetAuth nimmt das Internet-Passwort aus dem
   Schlüsselbund. So bleibt es (keine eigenen Passwörter, keine Schlüsselbund-Nachfragen nach Updates).
 - Gemeinsamer Code (Updater, Menü-Bausteine, Sprache, Bau-Werkzeuge) liegt in `Shared/` als subtree von
