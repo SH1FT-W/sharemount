@@ -193,6 +193,7 @@ struct ShareEditor: View {
                 }
                 TextField(L("Anzeigename", "Display Name"), text: Binding(get: { share.name ?? "" }, set: { share.name = $0 }),
                           prompt: Text(share.share.isEmpty ? L("optional", "optional") : share.share))
+                    .onChange(of: share.share) { _, v in if Share.isAddress(v) { splitAddress(v) } }
                 Toggle(L("Automatisch verbinden", "Connect automatically"), isOn: $share.enabled)
                     .help(L("Aus: ShareMount verbindet die Freigabe nicht von selbst, ein Klick auf sie im Menü verbindet sie trotzdem.",
                             "Off: ShareMount does not connect the share by itself, but clicking it in the menu still connects it."))
@@ -260,7 +261,7 @@ struct ShareEditor: View {
             HStack {
                 Text(share.guest ? L("Gastzugang braucht kein Passwort.", "Guest access needs no password.")
                      : L("Das Passwort fragt danach „Anmelden …“ ab, macOS sichert es im Schlüsselbund.", "“Sign In…” asks for the password afterwards, and macOS saves it in the keychain."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button(L("Abbrechen", "Cancel"), action: onCancel).keyboardShortcut(.cancelAction)
                 Button(L("Sichern", "Save")) {

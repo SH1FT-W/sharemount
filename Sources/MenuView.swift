@@ -108,9 +108,9 @@ struct MenuView: View {
         }
         ForEach(engine.shares.filter { engine.blockedPaths[$0.id] != nil }) { s in
             NoticeRow(icon: "folder.badge.questionmark",
-                      text: L("„\(s.displayName)“ liegt nicht unter \(s.cleanMountPath): dort steht ein leerer Ordner von einem abgebrochenen Mount. Im Terminal entfernen: sudo rmdir \"\(s.cleanMountPath)\"",
-                             "“\(s.displayName)” is not mounted at \(s.cleanMountPath) because an empty folder from an interrupted mount is in the way. Remove it in Terminal: sudo rmdir \"\(s.cleanMountPath)\""),
-                      action: (L("Befehl kopieren", "Copy Command"), { copy("sudo rmdir \"\(s.cleanMountPath)\"") }))
+                      text: L("„\(s.displayName)“ liegt nicht unter \(s.cleanMountPath): dort steht ein leerer Ordner von einem abgebrochenen Mount. Im Terminal entfernen: sudo rmdir \(shellQuoted(s.cleanMountPath))",
+                             "“\(s.displayName)” is not mounted at \(s.cleanMountPath) because an empty folder from an interrupted mount is in the way. Remove it in Terminal: sudo rmdir \(shellQuoted(s.cleanMountPath))"),
+                      action: (L("Befehl kopieren", "Copy Command"), { copy("sudo rmdir \(shellQuoted(s.cleanMountPath))") }))
         }
     }
 
@@ -162,6 +162,11 @@ struct ShareRow: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var prefs: Prefs
     let share: Share
+/// For commands the user pastes into Terminal: share names come from the server and may contain quotes or "$(…)".
+func shellQuoted(_ text: String) -> String {
+    "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
+}
+
     let status: ShareStatus
     let usage: Usage?
     let since: Date?

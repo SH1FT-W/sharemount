@@ -108,6 +108,12 @@ struct Share: Codable, Identifiable, Hashable {
         return h.hasSuffix(".") ? String(h.dropLast()) : h
     }
 
+    /// Whether the text is a full address and not just a share name (or "Media/Films").
+    static func isAddress(_ raw: String) -> Bool {
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return ["smb://", "cifs://", "//", "\\\\"].contains { s.hasPrefix($0) }
+    }
+
     /// „smb://user@host/share“, „//host/share“ oder „host/share“ → Teile (für Einfügen im Editor).
     static func parse(address raw: String) -> (host: String, share: String, user: String?)? {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
