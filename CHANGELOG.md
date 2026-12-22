@@ -3,7 +3,7 @@
 All notable changes to ShareMount. Every release is also listed with its notes on the
 [releases page](https://github.com/SH1FT-W/sharemount/releases).
 
-## Unreleased
+## 26.12.5 (2026-12-22)
 
 ### Fixed
 - A full `smb://` address pasted into the *Share* field is split into server, share and user, like in the *Server*

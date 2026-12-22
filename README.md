@@ -31,7 +31,7 @@ macOS mounts a share once and then forgets about it: after a wake-up or a NAS re
 | You are away from home | waits as *Away, paused* for shares limited to your networks |
 | The server sleeps | sends Wake on LAN first, if you entered its MAC address |
 
-**New in 26.12:** guest access for shares without a password, *Add Share…* right in the empty menu, reordering shares with the keyboard, and fewer false alarms right after a wake-up or a network change. Every change is in the [changelog](CHANGELOG.md) and the [releases](https://github.com/SH1FT-W/sharemount/releases).
+**New in 26.12:** guest access for shares without a password, *Add Share…* right in the empty menu, reordering shares with the keyboard, disconnecting without cutting off open files, and fewer false alarms right after a wake-up or a network change. Every change is in the [changelog](CHANGELOG.md) and the [releases](https://github.com/SH1FT-W/sharemount/releases).
 
 <a id="get-started"></a><a id="install"></a><a id="set-up"></a>
 ## Get started
