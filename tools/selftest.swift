@@ -37,7 +37,34 @@ struct SelfTest {
         return out
     }
 
-    @MainActor static func main() {
+    /// Runs in a child process with its own home folder: the engine must never write over a list it has not read.
+    /// Exit code 0 = fine, otherwise the number of the step that failed.
+    @MainActor static func unreadableList() {
+        guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"], Store.file.path.hasPrefix(home) else { exit(9) }
+        func share(_ name: String) -> Share { Share(host: "nas.invalid", share: name, user: "alex", enabled: false) }
+        func names() -> [String] { (Store.loadIfValid() ?? []).map(\.share) }
+        let good = try! Store.encode([share("SelfTestA"), share("SelfTestB")])
+        try? FileManager.default.createDirectory(at: Store.dir, withIntermediateDirectories: true)
+        let broken = Data(good.dropLast(40))
+        try! broken.write(to: Store.file)
+        let engine = Engine()
+        // 1–3: list not readable at launch → adding a share changes nothing on disk
+        if engine.save(share("SelfTestC")) { exit(1) }
+        if (try? Data(contentsOf: Store.file)) != broken { exit(2) }
+        if !engine.listUnreadable || !engine.shares.isEmpty { exit(3) }
+        // 4–5: iCloud Drive delivers the list → the same edit keeps every share
+        try! good.write(to: Store.file)
+        if !engine.save(share("SelfTestC")) || engine.listUnreadable { exit(4) }
+        if names() != ["SelfTestA", "SelfTestB", "SelfTestC"] { exit(5) }
+        // 6: another Mac added a share a moment ago (not polled yet) → it survives an edit here
+        try! Store.encode(engine.shares + [share("SelfTestD")]).write(to: Store.file)
+        engine.remove(engine.shares[0], unmount: false)
+        if names() != ["SelfTestB", "SelfTestC", "SelfTestD"] { exit(6) }
+        exit(0)
+    }
+
+    @MainActor static func main() async {
+        if CommandLine.arguments.contains("--unreadable-list") { unreadableList() }
         print("Adressen")
         var p = Share.parse(address: "smb://alex@192.168.1.10/Media")
         expect(p?.host == "192.168.1.10" && p?.share == "Media" && p?.user == "alex", "smb://user@host/share")
@@ -308,6 +335,66 @@ struct SelfTest {
         expect(Engine.duration(30) == "30 s" && Engine.duration(900) == "15 min", "Wartezeit-Text")
         expect(RelTime.short(Date().addingTimeInterval(-7200)) == L("2 Std.", "2 h"), "relative Zeit")
         expect(RelTime.connected(since: Date().addingTimeInterval(-10)) == L("seit gerade eben", "connected just now"), "verbunden seit")
+
+        print("Liste nicht lesbar")
+        do {
+            let home = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("sharemount-list-\(getpid())")
+            try? FileManager.default.createDirectory(at: home.appendingPathComponent("Library/Logs"), withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: home) }
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+            p.arguments = ["--unreadable-list"]
+            p.environment = ProcessInfo.processInfo.environment.merging(["CFFIXED_USER_HOME": home.path, "HOME": home.path]) { $1 }
+            try? p.run(); p.waitUntilExit()
+            expect(p.terminationStatus == 0, "ungelesene shares.json wird nie überschrieben (Schritt \(p.terminationStatus))")
+        }
+
+        let read = Date(timeIntervalSince1970: 1_000)
+        expect(Store.hasUnreadChanges(since: nil, fileStamp: read) && Store.hasUnreadChanges(since: read, fileStamp: read + 1),
+               "nicht gelesen → gesperrt, auch wenn ein zweites Lesen jetzt klappen würde")
+        expect(!Store.hasUnreadChanges(since: read, fileStamp: read) && !Store.hasUnreadChanges(since: nil, fileStamp: nil), "gelesen oder keine Datei → frei")
+
+        print("Trennen")
+        do {
+            /// Result and the unmount attempts (false = gentle, true = forced).
+            func release(force: Bool, gentle: Bool, lost: Bool, forced: Bool = true, mounted: Bool = true) async -> (Engine.Release, [Bool]) {
+                var tried: [Bool] = []
+                let r = await Engine.release(force: force, unmount: { tried.append($0); return $0 ? forced : gentle }, mounted: { mounted }, lost: { lost })
+                return (r, tried)
+            }
+            var r = await release(force: false, gentle: true, lost: false)
+            expect(r.0 == .released && r.1 == [false], "nichts offen → sanft getrennt")
+            r = await release(force: false, gentle: false, lost: false)
+            expect(r.0 == .inUse && r.1 == [false], "Dateien offen → bleibt verbunden, nichts erzwungen")
+            r = await release(force: true, gentle: false, lost: false)
+            expect(r.0 == .released && r.1 == [false, true], "„Trotzdem trennen“ erzwingt")
+            r = await release(force: false, gentle: false, lost: true)
+            expect(r.0 == .released && r.1 == [false, true], "Server weg → wird erzwungen")
+            r = await release(force: false, gentle: false, lost: false, mounted: false)
+            expect(r.0 == .released && r.1 == [false], "zweiter Klick: schon getrennt → kein Fehler")
+            r = await release(force: true, gentle: false, lost: false, forced: false)
+            expect(r.0 == .stuck, "auch erzwungen nicht → Fehler")
+        }
+
+        print("Anmeldung geändert")
+        do {
+            let old = Share(host: "nas.local", share: "Media", user: "alex")
+            var new = old
+            new.name = "Filme"
+            expect(!Engine.loginChanged(from: old, to: new), "nur der Name → Mount bleibt")
+            new.user = "sam"
+            expect(Engine.loginChanged(from: old, to: new), "anderer Benutzer → neu verbinden")
+            new = old; new.guest = true
+            expect(Engine.loginChanged(from: old, to: new), "Gast statt Benutzer → neu verbinden")
+            var guest = new; guest.user = "sam"
+            expect(!Engine.loginChanged(from: new, to: guest), "Gast bleibt Gast, Benutzer egal")
+        }
+
+        print("Eingaben und Befehle")
+        expect(Share.isAddress("smb://nas.local/Media") && Share.isAddress(" \\\\nas\\Media") && Share.isAddress("//nas/Media"), "volle Adresse im Feld Freigabe erkannt")
+        expect(!Share.isAddress("Media") && !Share.isAddress("Media/Films"), "Freigabename bleibt, wie er ist")
+        expect(shellQuoted("/Volumes/My Media") == "'/Volumes/My Media'", "Terminal-Befehl: Leerzeichen")
+        expect(shellQuoted("/Volumes/a\"$(x)'b") == "'/Volumes/a\"$(x)'\\''b'", "Terminal-Befehl: Sonderzeichen werden nicht ausgeführt")
 
         print("Sprache: \(Lang.isGerman ? "Deutsch" : "Englisch")")
 

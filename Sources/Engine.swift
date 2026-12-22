@@ -20,6 +20,8 @@ final class Engine: ObservableObject {
     @Published private(set) var blockedPaths: [UUID: String] = [:]
     /// Mount liegt auf „Name-1“, obwohl „Name“ frei ist → Hinweis mit „Pfad korrigieren“.
     @Published private(set) var misplaced: [UUID: String] = [:]
+    /// Disconnect was refused because files on the share are open → notice with "Disconnect Anyway".
+    @Published private(set) var inUse: Set<UUID> = []
     /// Wo das Passwort je Freigabe liegt (gecacht – Schlüsselbund-Abfragen nicht bei jedem Rendern).
     @Published private(set) var credentialState: [UUID: Credentials] = [:]
 
@@ -71,8 +73,11 @@ final class Engine: ObservableObject {
     #if SNAPSHOT
     /// Nur für tools/snapshot.swift: Beispiel-Freigaben zeigen, nichts prüfen, keine echten Mounts anzeigen.
     private(set) var frozen = false
-    func preview(_ items: [(share: Share, status: ShareStatus, usage: Usage?, since: Date?)], checked: Date = Date()) {
+    func preview(_ items: [(share: Share, status: ShareStatus, usage: Usage?, since: Date?)], checked: Date = Date(),
+                 inUse: Set<UUID> = [], listUnreadable: Bool = false) {
         frozen = true
+        self.inUse = inUse
+        self.listUnreadable = listUnreadable
         pending?.cancel()
         networkReady = true
         shares = items.map(\.share)
@@ -276,7 +281,7 @@ final class Engine: ObservableObject {
         status[id] = nil; usage[id] = nil; connectedSince[id] = nil; events[id] = nil
         strikes[id] = nil; retryAt[id] = nil; failCount[id] = nil; quietRetries[id] = nil; blockedPaths[id] = nil; misplaced[id] = nil
         credentialState[id] = nil
-        authFailed.remove(id); manuallyDisconnected.remove(id); notified.remove(id)
+        authFailed.remove(id); manuallyDisconnected.remove(id); notified.remove(id); inUse.remove(id)
     }
 
     // MARK: Zusammenfassung
@@ -327,6 +332,7 @@ final class Engine: ObservableObject {
         status[s.id] = st
         usage[s.id] = nil
         connectedSince[s.id] = nil
+        inUse.remove(s.id)
     }
 
     private func problemNotice(_ s: Share, _ body: String) {
@@ -476,6 +482,7 @@ final class Engine: ObservableObject {
                 return
             }
             path = await fixFreshMountPath(s, path)
+            inUse.remove(s.id)
             record(s, L("verbunden → \(path)", "connected → \(path)"))
             usage[s.id] = await Mounter.probe(path)
             setMounted(s, path)
@@ -693,6 +700,7 @@ final class Engine: ObservableObject {
                 record(s, L("Pfad-Korrektur: Freigabe ist in Benutzung, erst Dateien schließen", "Fix path: share is in use, close files first"), problem: true)
                 return
             }
+            inUse.remove(s.id)
             await Mounter.waitUntilFree(m.path)
             _ = Mounter.clearLeftover(s.cleanMountPath)
             switch await mountWithStoredCredentials(s).0 {
@@ -842,13 +850,25 @@ final class Engine: ObservableObject {
         Task { await refreshRouters(); await check(s, force: true, explicit: true) }
     }
 
-    func disconnect(_ s: Share) {
+    /// Files that are open on the share could lose data, so a mount that still works is only forced off with
+    /// `force` ("Disconnect Anyway"). If the server is gone it is, there is nothing left to save.
+    func disconnect(_ s: Share, force: Bool = false) {
         manuallyDisconnected.insert(s.id)
+        inUse.remove(s.id)
         Task {
             var stuck: String?
             for m in Mounter.current() where s.matches(host: m.host, share: m.share) {
-                if !(await Mounter.unmount(m.path, force: false)), !(await Mounter.unmount(m.path, force: true)) {
-                    stuck = m.path
+                switch await Self.release(force: force, unmount: { await Mounter.unmount(m.path, force: $0) },
+                                          mounted: { Mounter.isMountPoint(m.path) },
+                                          lost: { if await Mounter.reachable(s.host) { return false }
+                                                  return await Mounter.check(m.path).usage == nil }) {
+                case .released: break
+                case .stuck: stuck = m.path
+                case .inUse:
+                    record(s, L("Trennen: Freigabe ist in Benutzung, erst Dateien schließen", "Disconnect: share is in use, close files first"), problem: true)
+                    manuallyDisconnected.remove(s.id)
+                    inUse.insert(s.id)
+                    return
                 }
             }
             if let stuck {
@@ -861,6 +881,19 @@ final class Engine: ObservableObject {
             setNotMounted(s, .disconnected)
         }
     }
+
+    enum Release { case released, inUse, stuck }
+
+    /// `mounted`: false after a second click or an eject in the Finder, then there is nothing left to do.
+    /// `lost`: server gone and the mount does not answer. A slow answer alone (disks spinning up) is not enough.
+    static func release(force: Bool, unmount: (_ force: Bool) async -> Bool, mounted: () -> Bool, lost: () async -> Bool) async -> Release {
+        if await unmount(false) || !mounted() { return .released }
+        if !force { guard await lost() else { return mounted() ? .inUse : .released } }
+        return await unmount(true) || !mounted() ? .released : .stuck
+    }
+
+    /// Closes the "in use" notice, the share stays connected.
+    func keepConnected(_ s: Share) { inUse.remove(s.id) }
 
     func reconnectAll() {
         manuallyDisconnected.removeAll()
@@ -897,14 +930,16 @@ final class Engine: ObservableObject {
         guard prepareEdit() else { return false }
         let stored = shares.first { $0.id == s.id }.map { $0.wakeMAC.flatMap(NetworkIdentity.normalizeMAC) }
         let previousMAC: String?? = stored == nil ? nil : (shownWakeMAC ?? stored)
+        var newLogin = false
         if let i = shares.firstIndex(where: { $0.id == s.id }) {
             let old = shares[i]
+            newLogin = Self.loginChanged(from: old, to: s)
             shares[i] = s
             // Server oder Freigabe geändert: der alte Mount gehört zu keiner Freigabe mehr → sanft lösen
             // (bleibt er in Benutzung, taucht er unter „Weitere SMB-Freigaben“ auf).
             if !old.matches(host: s.host, share: s.share), let m = Mounter.find(old) {
                 status[s.id] = nil; usage[s.id] = nil; connectedSince[s.id] = nil
-                misplaced[s.id] = nil; blockedPaths[s.id] = nil
+                misplaced[s.id] = nil; blockedPaths[s.id] = nil; inUse.remove(s.id)
                 Task {
                     if await Mounter.unmount(m.path, force: false) {
                         Log.write("\(old.displayName): " + L("alte Adresse getrennt (\(m.path))", "old address disconnected (\(m.path))"))
@@ -920,8 +955,41 @@ final class Engine: ObservableObject {
         authFailed.remove(s.id)
         manuallyDisconnected.remove(s.id)
         retryAt[s.id] = nil
-        Task { await refreshRouters(); await check(s, force: true) }
+        Task {
+            let reconnect = newLogin ? await dropOldLogin(s) : false
+            await refreshRouters()
+            await check(s, force: true, explicit: reconnect)
+        }
         return true
+    }
+
+    /// Same share, other user (or guest instead of a user): an existing mount keeps the old login.
+    static func loginChanged(from old: Share, to new: Share) -> Bool {
+        old.matches(host: new.host, share: new.share)
+            && (old.guest != new.guest || (!new.guest && old.user.lowercased() != new.user.lowercased()))
+    }
+
+    /// Releases the mount made with the old login so that the check after it connects with the new one. Waits for
+    /// a connection attempt that is still running with the old login. true = there was a mount and it is gone.
+    private func dropOldLogin(_ s: Share) async -> Bool {
+        while busy.contains(s.id) { try? await Task.sleep(nanoseconds: 200_000_000) }
+        busy.insert(s.id)
+        defer { busy.remove(s.id) }
+        await lockHost(s.host)
+        defer { unlockHost(s.host) }
+        authFailed.remove(s.id)      // the old login's result, if that attempt just failed
+        retryAt[s.id] = nil
+        guard let m = Mounter.find(s) else { return false }
+        if await Mounter.unmount(m.path, force: false) {
+            inUse.remove(s.id)
+            record(s, L("getrennt, verbindet mit der neuen Anmeldung", "disconnected, connecting with the new login"))
+            await Mounter.waitUntilFree(m.path)
+            return true
+        } else {
+            record(s, L("Freigabe ist in Benutzung, die neue Anmeldung gilt ab dem nächsten Verbinden",
+                        "Share is in use, the new login applies the next time it connects"), problem: true)
+            return false
+        }
     }
 
     func remove(_ s: Share, unmount: Bool) {

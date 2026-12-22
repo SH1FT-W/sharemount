@@ -41,6 +41,8 @@ struct NoticeRow: View {
     let text: String
     var tint: Color = Color(nsColor: .systemOrange)
     var action: (title: String, run: () -> Void)? = nil
+    /// Shows a small close button
+    var dismiss: (() -> Void)? = nil
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -52,6 +54,11 @@ struct NoticeRow: View {
                 }
             }
             Spacer(minLength: 0)
+            if let dismiss {
+                Button(action: dismiss) { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).frame(width: 16, height: 16) }
+                    .buttonStyle(.borderless)
+                    .help(L("Hinweis schließen", "Close this notice")).accessibilityLabel(L("Hinweis schließen", "Close this notice"))
+            }
         }
         .padding(8)
         .background(cardShape(8).fill(tint.opacity(0.12)))

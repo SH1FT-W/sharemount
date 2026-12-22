@@ -104,6 +104,13 @@ struct MenuView: View {
             NoticeRow(icon: "exclamationmark.icloud", text: Store.unreadableText,
                       action: (L("Im Finder zeigen", "Show in Finder"), { NSWorkspace.shared.activateFileViewerSelecting([Store.file]) }))
         }
+        ForEach(engine.shares.filter { engine.inUse.contains($0.id) }) { s in
+            NoticeRow(icon: "eject",
+                      text: L("„\(s.displayName)“ ist in Benutzung und bleibt verbunden. Schließe offene Dateien und trenne dann erneut. Trotzdem trennen kann ungesicherte Änderungen kosten.",
+                             "“\(s.displayName)” is in use and stays connected. Close open files, then disconnect again. Disconnecting anyway can lose unsaved changes."),
+                      action: (L("Trotzdem trennen", "Disconnect Anyway"), { engine.disconnect(s, force: true) }),
+                      dismiss: { engine.keepConnected(s) })
+        }
         ForEach(engine.shares.filter { engine.misplaced[$0.id] != nil }) { s in
             NoticeRow(icon: "folder.badge.gearshape",
                       text: L("„\(s.displayName)“ liegt auf \(engine.misplaced[s.id] ?? "") statt \(s.cleanMountPath). Skripte/Backups mit dem festen Pfad finden sie so nicht.",

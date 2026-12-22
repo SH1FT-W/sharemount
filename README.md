@@ -88,6 +88,7 @@ Styled like the Wi-Fi and Bluetooth menus of macOS 26 and 27.
 | *Away, paused* | The Mac is not on one of the share's networks. A click still connects, for example over a VPN. |
 | *Fix Path* | The share sits at `Name-1`. Briefly disconnects and mounts it at `Name`. |
 | Reconnect All, Disconnect All | For every share at once. |
+| *Disconnect Anyway* | Files on the share were open when you disconnected it, so it stayed connected. This forces it, unsaved changes can be lost. |
 | Settings… | Tabs Shares (Add, Edit, Import Connected), General, Updates and Log. |
 
 Notifications come when a share is lost, a password is rejected or an update is out, at most once every 10 minutes per share. A click opens the right place in Settings.

@@ -87,6 +87,15 @@ struct Snap {
         for (name, dark) in [("light", false), ("dark", true)] {
             shot(env(ShareEditor(share: roaming, isNew: false, onSave: { _ in }, onCancel: {})), "\(out)/editor-\(name).png", dark)
         }
+        if CommandLine.arguments.contains("--notices") {
+            let row = [(share: media, status: ShareStatus.mounted("/Volumes/Media"), usage: Usage?.some(Usage(free: 3 * tb, total: 8 * tb)), since: Date?.some(now))]
+            engine.preview(row, inUse: [media.id], listUnreadable: true)
+            for (name, dark) in [("light", false), ("dark", true)] {
+                shot(env(MenuView()), "\(out)/notices-\(name).png", dark)
+                shot(env(SharesTab().frame(width: 600, height: 400)), "\(out)/notices-settings-\(name).png", dark)
+                shot(env(ShareEditor(share: media, isNew: false, blocked: true, onSave: { _ in }, onCancel: {})), "\(out)/notices-editor-\(name).png", dark)
+            }
+        }
         updater.preview("26.10.4", notes: ReleaseNotes.cleanNotes(L("## Neu in 26.10.4\n- Schnelleres Wiederverbinden nach dem Aufwachen\n- Kleinere Verbesserungen",
                                                          "## New in 26.10.4\n- Faster reconnect after wake\n- Minor improvements")))
         for (name, dark) in [("light", false), ("dark", true)] {

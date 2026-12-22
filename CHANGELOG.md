@@ -14,6 +14,12 @@ All notable changes to ShareMount. Every release is also listed with its notes o
   Drive had not delivered it yet, or it was damaged), the menu showed no shares, and adding one replaced the whole
   list on every Mac. ShareMount now says that the list cannot be read and refuses changes until it can. A change made
   on another Mac seconds earlier is taken over first instead of being overwritten.
+- **Disconnect no longer cuts off open files.** If files on the share are open, it stays connected and the menu says so,
+  with *Disconnect Anyway* for when you mean it. Before, the unmount was forced right away. If the server is gone,
+  the share is still released without asking.
+- Changing the user or *Connect as guest* of a connected share now reconnects it with the new login. Before, the old
+  login stayed in use until the next reconnect.
+- Clicking *Disconnect* twice could connect the share again.
 
 ## 26.12.4 (2026-12-20)
 
