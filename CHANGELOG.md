@@ -10,6 +10,10 @@ All notable changes to ShareMount. Every release is also listed with its notes o
   field.
 - The copied `sudo rmdir` command is quoted safely, also for share names with quotes or `$`.
 - The password hint in the share editor is no longer cut off.
+- **The list of shares can no longer be overwritten unread.** If `shares.json` could not be read at launch (iCloud
+  Drive had not delivered it yet, or it was damaged), the menu showed no shares, and adding one replaced the whole
+  list on every Mac. ShareMount now says that the list cannot be read and refuses changes until it can. A change made
+  on another Mac seconds earlier is taken over first instead of being overwritten.
 
 ## 26.12.4 (2026-12-20)
 

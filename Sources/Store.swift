@@ -72,6 +72,16 @@ enum Store {
         return (shares, fileStamp)
     }
 
+    /// The file is there and differs from what was read last: writing now would lose its shares.
+    static func hasUnreadChanges(since stamp: Date?, fileStamp: Date? = modificationDate()) -> Bool {
+        fileStamp != nil && fileStamp != stamp
+    }
+
+    static var unreadableText: String {
+        L("Die Liste der Freigaben (shares.json) ist gerade nicht lesbar. Bis dahin lässt sie sich nicht ändern, damit nichts verloren geht. Vielleicht lädt iCloud Drive sie noch. Bleibt der Hinweis, ist sie beschädigt: durch shares.backup.json im selben Ordner ersetzen.",
+          "The list of shares (shares.json) can’t be read right now. It can’t be changed until then, so that nothing gets lost. iCloud Drive may still be downloading it. If this message stays, the file is damaged: replace it with shares.backup.json from the same folder.")
+    }
+
     /// Vor dem Überschreiben eine Kopie (shares.backup.json) – falls eine Bearbeitung danebengeht.
     /// false = nicht geschrieben (z. B. iCloud Drive nicht beschreibbar, Platte voll); steht dann im Protokoll.
     @discardableResult

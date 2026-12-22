@@ -23,6 +23,10 @@ final class Engine: ObservableObject {
     /// Wo das Passwort je Freigabe liegt (gecacht – Schlüsselbund-Abfragen nicht bei jedem Rendern).
     @Published private(set) var credentialState: [UUID: Credentials] = [:]
 
+    /// shares.json is there but cannot be read (not delivered by iCloud Drive yet, or damaged). Until it can be,
+    /// the list must not be changed: saving would replace every share in the file, on all Macs.
+    @Published private(set) var listUnreadable = false
+
     private var busy: Set<UUID> = []
     private var mountingHosts: Set<String> = []
     private var manuallyDisconnected: Set<UUID> = []
@@ -222,8 +226,17 @@ final class Engine: ObservableObject {
             lastMigration = Date()
         }
         // Half-written or not yet downloaded by iCloud Drive: keep the old stamp and try again next time
-        guard let (new, stamp) = Store.loadIfChanged(since: configStamp) else { return }
+        guard let (new, stamp) = Store.loadIfChanged(since: configStamp) else {
+            // By date only: reading a second time could succeed now and hide that the list in memory is the old one
+            let unread = Store.hasUnreadChanges(since: configStamp)
+            if unread != listUnreadable {
+                listUnreadable = unread
+                if unread { Log.write(L("shares.json ist nicht lesbar, Liste bleibt unverändert", "shares.json cannot be read, keeping the list as it is"), problem: true) }
+            }
+            return
+        }
         configStamp = stamp
+        listUnreadable = false
         guard new != shares else { return }
         let gone = Set(shares.map(\.id)).subtracting(new.map(\.id))
         for id in gone { forget(id) }
@@ -231,6 +244,13 @@ final class Engine: ObservableObject {
         refreshCredentials()
         Log.write(L("Einstellungen von anderem Mac übernommen: \(new.count) Freigabe(n)", "Settings taken over from another Mac: \(new.count) share(s)"))
         schedule(after: 1)
+    }
+
+    /// Before every change to the list: take over what is in the file but not in memory yet. false = the file
+    /// cannot be read; the change must not happen then (see `listUnreadable`).
+    private func prepareEdit() -> Bool {
+        reloadConfigIfChanged()
+        return !listUnreadable
     }
 
     private func persist() {
@@ -871,7 +891,10 @@ final class Engine: ObservableObject {
 
     /// `shownWakeMAC`: the MAC the editor showed when it opened (it pre-fills the server's MAC), so that
     /// clearing the field counts as a change. Default: the stored one.
-    func save(_ s: Share, shownWakeMAC: String?? = .none) {
+    /// false = not saved because the list cannot be read right now.
+    @discardableResult
+    func save(_ s: Share, shownWakeMAC: String?? = .none) -> Bool {
+        guard prepareEdit() else { return false }
         let stored = shares.first { $0.id == s.id }.map { $0.wakeMAC.flatMap(NetworkIdentity.normalizeMAC) }
         let previousMAC: String?? = stored == nil ? nil : (shownWakeMAC ?? stored)
         if let i = shares.firstIndex(where: { $0.id == s.id }) {
@@ -895,11 +918,14 @@ final class Engine: ObservableObject {
         persist()
         refreshCredentials()
         authFailed.remove(s.id)
+        manuallyDisconnected.remove(s.id)
         retryAt[s.id] = nil
         Task { await refreshRouters(); await check(s, force: true) }
+        return true
     }
 
     func remove(_ s: Share, unmount: Bool) {
+        guard prepareEdit() else { return }
         shares.removeAll { $0.id == s.id }
         forget(s.id)
         persist()
@@ -910,13 +936,15 @@ final class Engine: ObservableObject {
     }
 
     func move(from source: IndexSet, to destination: Int) {
+        let shown = shares
+        guard prepareEdit(), shares == shown else { return }     // positions belong to the list as it was shown
         shares.move(fromOffsets: source, toOffset: destination)
         persist()
     }
 
     /// Keyboard and VoiceOver: one place up (-1) or down (+1).
     func move(_ id: UUID, by offset: Int) {
-        guard let new = Self.moved(shares, id: id, by: offset) else { return }
+        guard prepareEdit(), let new = Self.moved(shares, id: id, by: offset) else { return }
         shares = new
         persist()
     }
@@ -931,7 +959,7 @@ final class Engine: ObservableObject {
 
     /// Eine einzelne fremde Freigabe übernehmen (Menü „Weitere SMB-Freigaben“).
     func adopt(_ m: MountInfo) {
-        guard !shares.contains(where: { $0.matches(host: m.host, share: m.share) }) else { return }
+        guard prepareEdit(), !shares.contains(where: { $0.matches(host: m.host, share: m.share) }) else { return }
         shares.append(Share(adopting: m))
         persist()
         refreshCredentials()
@@ -940,6 +968,7 @@ final class Engine: ObservableObject {
 
     /// Übernimmt Freigaben, die gerade (z. B. per Finder) eingebunden sind.
     func importCurrentMounts() -> Int {
+        guard prepareEdit() else { return 0 }
         var added = 0
         for m in Mounter.current() where !shares.contains(where: { $0.matches(host: m.host, share: m.share) }) {
             shares.append(Share(adopting: m))

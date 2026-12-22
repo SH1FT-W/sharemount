@@ -65,6 +65,10 @@ struct SharesTab: View {
                 Spacer()
                 Button(L("Konfig im Finder", "Show Config in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([Store.file]) }
             }
+            if engine.listUnreadable {
+                Label(Store.unreadableText, systemImage: "exclamationmark.icloud")
+                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
             if !info.isEmpty { Text(info).font(.caption).foregroundStyle(.secondary) }
 
             Label(Store.isSynced
@@ -78,10 +82,10 @@ struct SharesTab: View {
         .padding(16)
         .sheet(item: $router.editing) { s in
             ShareEditor(share: s, isNew: !engine.shares.contains { $0.id == s.id },
-                        others: engine.shares.filter { $0.id != s.id },
+                        others: engine.shares.filter { $0.id != s.id }, blocked: engine.listUnreadable,
                         detectRouters: { await engine.detectCurrentRouters() }) { edited in
-                engine.save(edited, shownWakeMAC: .some(ShareEditor.prefilledWakeMAC(s, others: engine.shares.filter { $0.id != s.id })))
-                router.editing = nil
+                let saved = engine.save(edited, shownWakeMAC: .some(ShareEditor.prefilledWakeMAC(s, others: engine.shares.filter { $0.id != s.id })))
+                if saved { router.editing = nil }     // otherwise the editor stays open and says why
             } onCancel: { router.editing = nil }
         }
         .confirmationDialog(L("„\(removing?.displayName ?? "")“ entfernen?", "Remove “\(removing?.displayName ?? "")”?"), isPresented: Binding(
@@ -144,6 +148,8 @@ struct ShareEditor: View {
     @State var share: Share
     let isNew: Bool
     let others: [Share]
+    /// shares.json cannot be read: saving is refused until it can
+    let blocked: Bool
     var onSave: (Share) -> Void
     var onCancel: () -> Void
     @StateObject private var browser = ServerBrowser()
@@ -155,7 +161,7 @@ struct ShareEditor: View {
     @State private var detecting = false
     var detectRouters: () async -> Set<String>
 
-    init(share: Share, isNew: Bool, others: [Share] = [], detectRouters: @escaping () async -> Set<String> = { [] },
+    init(share: Share, isNew: Bool, others: [Share] = [], blocked: Bool = false, detectRouters: @escaping () async -> Set<String> = { [] },
          onSave: @escaping (Share) -> Void, onCancel: @escaping () -> Void) {
         var share = share
         share.wakeMAC = Self.prefilledWakeMAC(share, others: others)
@@ -163,6 +169,7 @@ struct ShareEditor: View {
         _limitNetworks = State(initialValue: !share.networks.isEmpty)
         self.isNew = isNew
         self.others = others
+        self.blocked = blocked
         self.detectRouters = detectRouters
         self.onSave = onSave
         self.onCancel = onCancel
@@ -186,6 +193,7 @@ struct ShareEditor: View {
                     .accessibilityLabel(L("SMB-Server im Netzwerk", "SMB servers on the network"))
                 }
                 TextField(L("Freigabe", "Share"), text: $share.share, prompt: Text("Media"))
+                    .onChange(of: share.share) { _, v in if Share.isAddress(v) { splitAddress(v) } }
                 Toggle(L("Als Gast verbinden", "Connect as guest"), isOn: $share.guest)
                     .help(L("Ohne Benutzer und Passwort, für Freigaben mit Gastzugang", "Without a user name or password, for shares that allow guest access"))
                 if !share.guest {
@@ -193,7 +201,6 @@ struct ShareEditor: View {
                 }
                 TextField(L("Anzeigename", "Display Name"), text: Binding(get: { share.name ?? "" }, set: { share.name = $0 }),
                           prompt: Text(share.share.isEmpty ? L("optional", "optional") : share.share))
-                    .onChange(of: share.share) { _, v in if Share.isAddress(v) { splitAddress(v) } }
                 Toggle(L("Automatisch verbinden", "Connect automatically"), isOn: $share.enabled)
                     .help(L("Aus: ShareMount verbindet die Freigabe nicht von selbst, ein Klick auf sie im Menü verbindet sie trotzdem.",
                             "Off: ShareMount does not connect the share by itself, but clicking it in the menu still connects it."))
@@ -253,6 +260,10 @@ struct ShareEditor: View {
                 Button(L("smb://-Adresse einfügen", "Paste smb:// Address")) { pasteAddress() }
                     .help(L("Adresse aus der Zwischenablage übernehmen, z. B. smb://alex@nas.local/Media", "Use the address on the clipboard, for example smb://alex@nas.local/Media"))
                 if let test { Text(test).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+            }
+            if blocked {
+                Label(Store.unreadableText, systemImage: "exclamationmark.icloud")
+                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             if let dup = duplicate {
                 Label(L("Diese Freigabe gibt es schon als „\(dup.displayName)“.", "This share already exists as “\(dup.displayName)”."), systemImage: "exclamationmark.triangle")

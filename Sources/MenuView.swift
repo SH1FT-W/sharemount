@@ -20,7 +20,7 @@ struct MenuView: View {
             MenuSeparator()
             SectionHeader(title: L("Freigaben", "Shares"))
             VStack(spacing: 0) {
-                if engine.shares.isEmpty {
+                if engine.shares.isEmpty, !engine.listUnreadable {
                     Text(L("Noch keine Freigaben.", "No shares yet."))
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                         .padding(.horizontal, 9).padding(.top, 6).padding(.bottom, 2)
@@ -100,6 +100,10 @@ struct MenuView: View {
 
     @ViewBuilder
     private var notices: some View {
+        if engine.listUnreadable {
+            NoticeRow(icon: "exclamationmark.icloud", text: Store.unreadableText,
+                      action: (L("Im Finder zeigen", "Show in Finder"), { NSWorkspace.shared.activateFileViewerSelecting([Store.file]) }))
+        }
         ForEach(engine.shares.filter { engine.misplaced[$0.id] != nil }) { s in
             NoticeRow(icon: "folder.badge.gearshape",
                       text: L("„\(s.displayName)“ liegt auf \(engine.misplaced[s.id] ?? "") statt \(s.cleanMountPath). Skripte/Backups mit dem festen Pfad finden sie so nicht.",
@@ -151,6 +155,11 @@ struct MenuView: View {
     }
 }
 
+/// For commands the user pastes into Terminal: share names come from the server and may contain quotes or "$(…)".
+func shellQuoted(_ text: String) -> String {
+    "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
+}
+
 func copy(_ text: String) {
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(text, forType: .string)
@@ -162,11 +171,6 @@ struct ShareRow: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var prefs: Prefs
     let share: Share
-/// For commands the user pastes into Terminal: share names come from the server and may contain quotes or "$(…)".
-func shellQuoted(_ text: String) -> String {
-    "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
-}
-
     let status: ShareStatus
     let usage: Usage?
     let since: Date?
