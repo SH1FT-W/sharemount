@@ -32,6 +32,6 @@ https://sh1ft-w.github.io/sharemount/. Allgemeine Regeln (Versionen, Release-Abl
 - CHANGELOG: `## Unreleased` zur Versionsnummer, README-Zeile „New in …“ und Screenshots prüfen, Datenschutz-Scan.
 
 ## Pflege
-- Sichtungsrunde auf Zuruf, meist in der Optimierungsrunde (`repo-vorlagen/optimierung`). Ablauf: Log
+- Sichtungsrunde auf Zuruf. Ablauf: Log
   auf wiederholte/unerwartete Einträge lesen, installierte Version prüfen, Sources sichten, kleine sichere Fixes +
   `./build.sh test` + Bau, lokal committen, Release erst nach OK.
